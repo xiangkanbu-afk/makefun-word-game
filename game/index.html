@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chainspell — Word Chain Casting</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #141021; color: #f2ecff; font-family: Georgia, 'Times New Roman', serif; }
+  body { display: flex; justify-content: center; padding: 24px 16px 40px; }
+  #app { width: 860px; max-width: 96vw; }
+  .hidden { display: none !important; }
+  h1.logo { font-size: 64px; letter-spacing: 6px; margin: 18px 0 4px; text-align: center; color: #ffd76a; text-shadow: 0 4px 0 #7b2d8b; }
+  .tagline { text-align: center; font-size: 20px; color: #cdbcf5; margin: 0 0 18px; }
+  .panel { background: #241a3f; border: 3px solid #7b2d8b; border-radius: 14px; padding: 18px 22px; margin: 14px 0; }
+  .panel h2 { margin: 0 0 10px; color: #ffd76a; font-size: 24px; letter-spacing: 2px; }
+  .panel p, .panel li { font-size: 17px; line-height: 1.45; }
+  .bigbtn { display: block; margin: 18px auto; background: #ffd76a; color: #241a3f; border: none; border-radius: 12px; font-size: 26px; font-weight: bold; padding: 14px 44px; cursor: pointer; font-family: inherit; }
+  .bigbtn:hover { background: #ffe89a; }
+  .hud { display: flex; gap: 12px; flex-wrap: wrap; justify-content: space-between; }
+  .stat { background: #241a3f; border: 2px solid #4b367c; border-radius: 10px; padding: 8px 14px; font-size: 19px; min-width: 130px; text-align: center; }
+  .stat b { color: #ffd76a; font-size: 24px; display: block; }
+  #timerwrap { background: #0d0a18; border-radius: 8px; height: 22px; overflow: hidden; margin: 14px 0; border: 2px solid #4b367c; }
+  #timerbar { height: 100%; background: #57d977; width: 100%; }
+  #currentword { text-align: center; font-size: 54px; letter-spacing: 4px; color: #ffffff; margin: 10px 0 2px; text-transform: uppercase; }
+  #needletter { text-align: center; font-size: 20px; color: #ffd76a; margin: 0 0 12px; }
+  #chainlist { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0; min-height: 36px; }
+  .chip { background: #37245e; border: 2px solid #7b2d8b; padding: 6px 12px; border-radius: 20px; font-size: 18px; }
+  .chip.loop { border-color: #ffd76a; color: #ffd76a; }
+  #inputrow { display: flex; gap: 10px; justify-content: center; margin: 14px 0; }
+  #wordinput { font-size: 28px; padding: 10px 14px; width: 340px; border-radius: 10px; border: 3px solid #7b2d8b; background: #0d0a18; color: #fff; text-transform: lowercase; font-family: inherit; }
+  #castbtn { font-size: 22px; background: #57d977; border: none; border-radius: 10px; padding: 10px 26px; cursor: pointer; font-weight: bold; font-family: inherit; }
+  #feedback { text-align: center; font-size: 20px; min-height: 28px; color: #ffb3b3; }
+  #feedback.good { color: #9be7a8; }
+  .endstats { font-size: 22px; line-height: 1.7; text-align: center; }
+  .endstats b { color: #ffd76a; }
+  .spark { color: #ffd76a; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- TITLE -->
+  <section id="screen-title">
+    <h1 class="logo">CHAINSPELL</h1>
+    <p class="tagline">Chain words letter to letter. Cast the longest spell chain you can!</p>
+    <div class="panel">
+      <h2>HOW TO PLAY</h2>
+      <ul>
+        <li><b>Chain rule:</b> Type a word that <b>starts with the LAST letter</b> of the current word, then press <b>Enter</b> (or Cast).</li>
+        <li><b>Valid words:</b> Must be in the built-in dictionary and <b>not used before</b> in this game. Wrong first letter, unknown word, repeat, or timeout = <b>1 mistake</b>. <b>3 mistakes = game over.</b></li>
+        <li><b>Scoring:</b> Word length &times; 10 points. Rare letters bonus: each <b>J / Q / X / Z +15</b>, each <b>K / V +5</b>.</li>
+        <li><b>Timer:</b> 20 seconds per word. Every 10 words chained, the limit drops by 1s (minimum 8s).</li>
+        <li><b>Chain milestones:</b> Reach 5, 10 and 15 chain for bonus cheers!</li>
+        <li><b>SPARK twist:</b> A <b>loop word</b> whose <b>first and last letters are the same</b> (e.g. <i>pop</i>, <i>level</i>, <i>noon</i>, <i>eye</i>) earns <b>1 Spark</b> (max 2). A Spark <b>automatically cancels your next mistake</b>. Sparks are shown in the HUD.</li>
+        <li><b>Controls:</b> Keyboard typing, <b>Enter</b> = submit / start / restart, <b>Backspace</b> = edit, <b>R</b> = restart on the end screen. Mouse can click the buttons.</li>
+      </ul>
+    </div>
+    <button class="bigbtn" id="startbtn">▶ START CASTING</button>
+    <p class="tagline">Press Enter to start</p>
+  </section>
+
+  <!-- PLAY -->
+  <section id="screen-play" class="hidden">
+    <div class="hud">
+      <div class="stat">SCORE<b id="hud-score">0</b></div>
+      <div class="stat">CHAIN<b id="hud-chain">0</b></div>
+      <div class="stat">MISTAKES<b id="hud-mistakes">0 / 3</b></div>
+      <div class="stat">SPARKS <span class="spark">✦</span><b id="hud-sparks">0</b></div>
+      <div class="stat">TIME<b id="hud-time">20s</b></div>
+    </div>
+    <div id="timerwrap"><div id="timerbar"></div></div>
+    <p style="text-align:center;color:#cdbcf5;margin:0">CURRENT WORD</p>
+    <div id="currentword">MAGIC</div>
+    <p id="needletter">Your word must start with C</p>
+    <div id="chainlist"></div>
+    <div id="inputrow">
+      <input id="wordinput" autocomplete="off" spellcheck="false" placeholder="type your word…">
+      <button id="castbtn">CAST ✦</button>
+    </div>
+    <p id="feedback"></p>
+    <p style="text-align:center;color:#cdbcf5">Loop words (first letter = last letter) earn a Spark ✦ that cancels your next mistake.</p>
+  </section>
+
+  <!-- END -->
+  <section id="screen-end" class="hidden">
+    <h1 class="logo" style="font-size:48px">SPELL BROKEN!</h1>
+    <div class="panel endstats">
+      <div>FINAL SCORE: <b id="end-score">0</b></div>
+      <div>LONGEST CHAIN: <b id="end-chain">0</b></div>
+      <div>WORDS CAST: <b id="end-words">0</b></div>
+      <div>BEST WORD: <b id="end-best">—</b></div>
+    </div>
+    <button class="bigbtn" id="againbtn">↻ PLAY AGAIN</button>
+    <p class="tagline">Press Enter or R to play again</p>
+  </section>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
